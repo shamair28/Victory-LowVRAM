@@ -117,6 +117,7 @@ $State = [ordered]@{
 }
 
 function Reset-OfficialTestingPreset {
+    param([switch]$WithMemoryPatch)
     $State.consoleMode    = 'series-s'
     $State.displayMode    = '1920x1080'
     $State.renderScale    = '0.67'
@@ -128,11 +129,15 @@ function Reset-OfficialTestingPreset {
     $State.heapSyncIdle   = $false
     $State.safeMode       = $false
     $State.frameGenOn     = $true
-    $State.memoryStackOn  = $false
+    $State.memoryStackOn  = [bool]$WithMemoryPatch
     $State.trainerOn      = $true
     $State.trainerCash    = '250000'
     Save-Settings
-    Write-Host "`nApplied OFFICIAL TESTING PRESET (Series S, 1920x1080, FSR4 PC @ 0.67, FG2x, CPU Ports, Dynamic 0.8 + Air, SaveMod ON, IJKL ON, Trainer ON @ `$250k)." -ForegroundColor Magenta
+    if ($WithMemoryPatch) {
+        Write-Host "`nApplied OFFICIAL TESTING BUILD WITH MEMORY PATCH (Series S, 1920x1080, FSR4 PC @ 0.67, FG2x, CPU Ports, Dynamic 0.8 + Air, SaveMod ON, IJKL ON, Trainer ON @ `$250k + Memory Stack [V] ON)." -ForegroundColor Cyan
+    } else {
+        Write-Host "`nApplied OFFICIAL TESTING PRESET (Series S, 1920x1080, FSR4 PC @ 0.67, FG2x, CPU Ports, Dynamic 0.8 + Air, SaveMod ON, IJKL ON, Trainer ON @ `$250k)." -ForegroundColor Magenta
+    }
 }
 
 function Load-Settings {
@@ -1559,6 +1564,7 @@ while ($true) {
     Write-Host "  [1] Launch GTA VI  (Fast: $($State.consoleMode.ToUpper()) + $upLabel @ $($State.renderScale)$fgTag + Ports=$($State.portsMode.ToUpper()))" -ForegroundColor Green
     Write-Host "  [2] Launch GTA VI  (Sync / No Relay diagnostic: VICTORY_RELAY=0)"
     Write-Host "  [M] OFFICIAL TESTING PRESET (Series S, 1080p, FSR4 @ 0.67, FG2x, CPU Ports, Trainer ON, SaveMod+IJKL)" -ForegroundColor Magenta
+    Write-Host "  [E] OFFICIAL TESTING BUILD WITH MEMORY PATCH (Same as [M] + Memory Stack [V] ON: SlotEvict + Feedback + GPU Detile)" -ForegroundColor Cyan
     Write-Host "  [3] Warm Shaders   ([W] also works - run after install, rebuild, driver update, or Ports=FULL)" -ForegroundColor Cyan
     Write-Host "  [4] Save Manager   (Backup, restore, PS5 save import, pull/sync AppData saves)" -ForegroundColor Yellow
     $extSaves     = Get-ExternalSaveProfiles
@@ -1599,6 +1605,7 @@ while ($true) {
         '1' { Save-Settings; Invoke-LaunchGame; Read-Host "`nPress Enter to return to menu" }
         '2' { Save-Settings; Invoke-LaunchGame -SyncNoRelay; Read-Host "`nPress Enter to return to menu" }
         'M' { Reset-OfficialTestingPreset; Invoke-LaunchGame; Read-Host "`nPress Enter to return to menu" }
+        'E' { Reset-OfficialTestingPreset -WithMemoryPatch; Invoke-LaunchGame; Read-Host "`nPress Enter to return to menu" }
         '3' { Save-Settings; Invoke-WarmShaders; Read-Host "`nPress Enter to return to menu" }
         'W' { Save-Settings; Invoke-WarmShaders; Read-Host "`nPress Enter to return to menu" }
         '4' { Invoke-SaveManager }

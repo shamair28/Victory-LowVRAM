@@ -82,7 +82,7 @@ Or double-click `scripts\Launch-VIctory.cmd`:
 1. Press **`[6]`** to link your game dump directory.
 2. Press **`[3]`** once to pre-warm translated shaders (`victory shaders`).
 3. Press **`[1]`** to launch with the **Official Testing Preset** (or **`[M]`** to reset & launch).
-4. *(Optional)* Press **`[V]`** to enable the opt-in **Memory Stack** (`SlotEvict 75/65%` + `BindlessFeedback` + `GPU Detile 256->64 MB` + `AllocTrim` + `HangWatch 20s`). Re-run **`[3]`** once while `[V]` is ON to pre-warm feedback-instrumented shaders.
+4. *(Memory Patch preset)* Press **`[E]`** to launch the **Official Testing Build with Memory Patch** (`[M]` + Memory Stack `[V]` ON: `SlotEvict 75/65%` + `BindlessFeedback` + `GPU Detile 256->64 MB` + `AllocTrim` + `HangWatch 20s`). You can also toggle **`[V]`** manually and run **`[3]`** once while `[V]` is ON to pre-warm feedback-instrumented shaders.
 
 ### Manual CLI Usage
 ```powershell

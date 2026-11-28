@@ -8,7 +8,7 @@ Self-contained portable bundle and working environment for the tuned `cgbj-lowvr
 2. Press **`[6]`** to link your GTA VI Xbox dump folder (the folder containing `game_scarlett_master.exe` and `shaders.rpf`).
    - The launcher generates a local portable `victory.toml` storing shader cache (`.\cache\`), saves (`.\data\`), and logs (`.\logs\`) inside this folder.
 3. *(Recommended on first run, after rebuilding, GPU driver update, or switching to `Ports=FULL`)* Press **`[3]`** (or **`[W]`**) to **Warm Shaders**.
-4. Press **`[1]`** to **Launch GTA VI** (fresh installs start on the **Official Testing Preset** out of the box), or press **`[M]`** at any time to reset to and launch the **Official Testing Preset**.
+4. Press **`[1]`** to **Launch GTA VI** (fresh installs start on the **Official Testing Preset** out of the box), **`[M]`** to reset to and launch the **Official Testing Preset**, or **`[E]`** to launch the **Official Testing Build with Memory Patch** (`[M]` + Memory Stack `[V]` ON).
 
 ## Official Testing Preset (`[1]` Default / `[M]` One-Key Reset)
 
