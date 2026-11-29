@@ -24,7 +24,7 @@ Self-contained portable bundle and working environment for the tuned `cgbj-lowvr
 | **SaveMod Patch** | `ON` | In-memory unencrypted save support (required for imported PS5 saves) |
 | **Controls** | `IJKL ON` (`VICTORY_CONTROLS=0`) | Classic pad + IJKL camera controls |
 | **HeapSyncIdle / Safe** | `OFF` / `OFF` | Toggle `[H]` or `[J]` only if troubleshooting GPU hangs |
-| **Memory Stack (`[V]`)** | `OFF` (Opt-in) | Slot eviction (`88/80%`) + Bindless Feedback (`120s`) + fixed `128/128 MB` GPU Detile + 20 s Hang Watch; uses separate `.\cache\host-pipelines-feedback.bin` |
+| **Memory Patch (`[V]`)** | `OFF` (Opt-in) | GPU Detile (`256/256 MB` fixed rings, `UploadAhead=0`) + 20 s Hang Watch; uses standard `.\cache\host-pipelines.bin` (no re-warm needed) |
 | **Trainer** | `ON` (`$250k` default) | Save-safe internal trainer + `F1` in-game status HUD |
 
 ## In-Game Hotkeys (Status HUD & Save-Safe Trainer)
@@ -53,8 +53,8 @@ All trainer actions run safely on the game simulation thread, skip the game's ch
 
 ## Key Features (Full Multi-Launcher Parity)
 
-- **Actions:** Fast Launch (`[1]`), Sync / No-Relay Diagnostic Launch (`[2]`), `OFFICIAL TESTING PRESET` (`[M]`), Warm Shaders (`[3]`/`[W]`), Portable Save Manager (`[4]`), Coloured AppData Save Importer (`[I]` — scans `%LOCALAPPDATA%\victory*` & `victory-*`, highlights the `[NEWEST]` story save, previews unencrypted `ASAV` mission titles, and auto-backs up before importing), Build / Re-Build with stale-source detection (`[5]`), Link Game Directory (`[6]`), Compiler Dependency Checker & Installer (`[7]`).
-- **Toggles:** Display Mode (`[D]`), Render Scale (`[R]`: `0.67`/`0.6`/`0.5`/`0.75`/`1.0`/`0.334`), Upscaler (`[F]`: `FSR4 PC` / `FSR3.1 PC` / `OWN`), FSR 3.1 Frame Generation 2x (`[N]`), Renderer Ports `CPU/FULL/OFF` (`[O]`), Opt-In Memory Stack (`[V]`: 75/65% slot eviction + bindless feedback + GPU detile with dynamic ring trim + allocator/idle-list trim + 20 s hang watch), Ambient Mode (`[G]`), HeapSyncIdle RDNA 2 Hang Guard (`[H]`), Safe Mode (`[J]`), IJKL Camera Controls (`[K]`), SaveMod Unencrypted Saves (`[P]`), Save-Safe Trainer (`[T]`), Trainer Cash Amount (`[C]`), Console Profile `Series S / Series X` (`[S]`).
+- **Actions:** Fast Launch (`[1]`), Sync / No-Relay Diagnostic Launch (`[2]`), `OFFICIAL TESTING PRESET` (`[M]`), `OFFICIAL TESTING BUILD WITH MEMORY PATCH` (`[E]`), Warm Shaders (`[3]`/`[W]`), Precompile PSOs Offline (`[B]` — compiles recorded title PSOs from `VICTORY_PIPELINE_BOOK=1` into the GPU driver cache, resumable with Ctrl+C), Portable Save Manager (`[4]`), Coloured AppData Save Importer (`[I]` — scans `%LOCALAPPDATA%\victory*` & `victory-*`, highlights the `[NEWEST]` story save, previews unencrypted `ASAV` mission titles, and auto-backs up before importing), Build / Re-Build with stale-source detection (`[5]`), Link Game Directory (`[6]`), Compiler Dependency Checker & Installer (`[7]`).
+- **Toggles:** Display Mode (`[D]`), Render Scale (`[R]`: `0.67`/`0.6`/`0.5`/`0.75`/`1.0`/`0.334`), Upscaler (`[F]`: `FSR4 PC` / `FSR3.1 PC` / `OWN`), FSR 3.1 Frame Generation 2x (`[N]`), Renderer Ports `CPU/FULL/OFF` (`[O]`), Opt-In GPU Detile Memory Patch (`[V]`: fixed `256/256 MB` GPU Detile + `UploadAhead=0` + 20 s hang watch), Ambient Mode (`[G]`), HeapSyncIdle RDNA 2 Hang Guard (`[H]`), Safe Mode (`[J]`), IJKL Camera Controls (`[K]`), SaveMod Unencrypted Saves (`[P]`), Save-Safe Trainer (`[T]`), Trainer Cash Amount (`[C]`), Console Profile `Series S / Series X` (`[S]`).
 - **CLI Automation:**
   ```powershell
   .\Launch-VIctory.ps1 -Action launch -FrameGen -Trainer -DryRun
