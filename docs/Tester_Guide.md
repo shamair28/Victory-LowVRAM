@@ -24,7 +24,7 @@ Self-contained portable bundle and working environment for the tuned `cgbj-lowvr
 | **SaveMod Patch** | `ON` | In-memory unencrypted save support (required for imported PS5 saves) |
 | **Controls** | `IJKL ON` (`VICTORY_CONTROLS=0`) | Classic pad + IJKL camera controls |
 | **HeapSyncIdle / Safe** | `OFF` / `OFF` | Toggle `[H]` or `[J]` only if troubleshooting GPU hangs |
-| **Memory Stack (`[V]`)** | `OFF` (Opt-in) | Slot eviction (`75/65%`) + Bindless Feedback + GPU Detile (`256->64 MB` ring trim) + Allocator Trim + 20 s Hang Watch; uses separate `.\cache\host-pipelines-feedback.bin` |
+| **Memory Stack (`[V]`)** | `OFF` (Opt-in) | Slot eviction (`88/80%`) + Bindless Feedback (`120s`) + fixed `128/128 MB` GPU Detile + 20 s Hang Watch; uses separate `.\cache\host-pipelines-feedback.bin` |
 | **Trainer** | `ON` (`$250k` default) | Save-safe internal trainer + `F1` in-game status HUD |
 
 ## In-Game Hotkeys (Status HUD & Save-Safe Trainer)

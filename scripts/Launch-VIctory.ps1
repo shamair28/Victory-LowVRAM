@@ -1289,25 +1289,24 @@ function Invoke-LaunchGame([switch]$SyncNoRelay) {
                 Set-TmpEnv 'VICTORY_HEAP_SYNC_IDLE' '1'
             }
 
-            # Opt-in Memory Stack (allocator trim + 75/65% slot eviction + bindless feedback +
-            # GPU detile with dynamic 256->64 MB ring trim + 20s hang watch; tuned for 12 GB RDNA 2).
+            # Opt-in Memory Stack (tuned low-hitch for 12 GB RDNA 2 + 16 MiB texture pool:
+            # 88/80% slot eviction + 120s bindless feedback + fixed 128/128 MB GPU detile rings +
+            # 20s hang watch; AllocatorTrim & DetileTrim OFF to avoid 30s/20s D3D12 reallocation hitches).
             if ($State.memoryStackOn -and -not $State.safeMode) {
                 $memStackEnv = [ordered]@{
                     VICTORY_UPLOAD_AHEAD           = '0'
-                    VICTORY_ALLOCATOR_TRIM         = '1'
+                    VICTORY_ALLOCATOR_TRIM         = '0'
                     VICTORY_SLOT_EVICT             = '1'
-                    VICTORY_SLOT_EVICT_PERCENT     = '75'
-                    VICTORY_SLOT_EVICT_LOW_PERCENT = '65'
+                    VICTORY_SLOT_EVICT_PERCENT     = '88'
+                    VICTORY_SLOT_EVICT_LOW_PERCENT = '80'
                     VICTORY_SLOT_EVICT_MB          = '256'
                     VICTORY_BINDLESS_FEEDBACK      = '1'
-                    VICTORY_BINDLESS_IDLE_S        = '60'
+                    VICTORY_BINDLESS_IDLE_S        = '120'
                     VICTORY_GPU_DETILE             = '1'
                     VICTORY_GPU_DETILE_VERIFY      = '0'
-                    VICTORY_GPU_DETILE_TRIM        = '1'
-                    VICTORY_GPU_DETILE_RAW_MB      = '256'
-                    VICTORY_GPU_DETILE_OUT_MB      = '256'
-                    VICTORY_GPU_DETILE_SMALL_MB    = '64'
-                    VICTORY_GPU_DETILE_TRIM_S      = '20'
+                    VICTORY_GPU_DETILE_TRIM        = '0'
+                    VICTORY_GPU_DETILE_RAW_MB      = '128'
+                    VICTORY_GPU_DETILE_OUT_MB      = '128'
                     VICTORY_HANG_WATCH_S           = '20'
                 }
                 foreach ($kv in $memStackEnv.GetEnumerator()) { Set-TmpEnv $kv.Key $kv.Value }
@@ -1404,7 +1403,7 @@ function Invoke-LaunchGame([switch]$SyncNoRelay) {
         }
         if ($State.saveModOn)    { Write-Host "  SaveMod : ON (in-memory unencrypted saves)" -ForegroundColor Green }
         if ($State.memoryStackOn -and (-not $SyncNoRelay) -and (-not $State.safeMode)) {
-            Write-Host "  MemStack: ON (SlotEvict 75/65% + BindlessFeedback + GPU Detile 256->64MB Trim + AllocTrim + HangWatch 20s)" -ForegroundColor Green
+            Write-Host "  MemStack: ON (SlotEvict 88/80% + BindlessFeedback 120s + GPU Detile 128MB Fixed + HangWatch 20s)" -ForegroundColor Green
             Write-Host "            Note: Uses separate .\cache\host-pipelines-feedback.bin (warm via [3] once for fastest startup)" -ForegroundColor DarkCyan
         }
         if ($State.trainerOn)    { Write-Host ("  Trainer : ON (F1=HUD | F5=Heal | F6=GodMode | F7=+`${0:N0} [Pkt<=19.5k / Chk<=2M] | F8=Status | F9=ClearWanted)" -f [int64]$trainerCashVal) -ForegroundColor Magenta }
@@ -1556,7 +1555,7 @@ while ($true) {
     $cashNum   = if ($State.trainerCash) { [int64]$State.trainerCash } else { 250000 }
     $cashTag   = if ($cashNum -ge 1000000) { ("`${0:0.#}M" -f ($cashNum / 1000000.0)) } elseif ($cashNum -ge 1000) { ("`${0:0.#}k" -f ($cashNum / 1000.0)) } else { "`$$cashNum" }
     Write-Host "  Threads  : " -NoNewline; Write-Host "THIN=${menuThin}T / LAND=${menuLand}T" -ForegroundColor DarkCyan -NoNewline
-    Write-Host "  |  MemStack: " -NoNewline; Write-Host $(if ($State.memoryStackOn) { 'ON (75/65%+FB+Detile)' } else { 'OFF' }) -ForegroundColor $(if ($State.memoryStackOn) { 'Green' } else { 'DarkGray' }) -NoNewline
+    Write-Host "  |  MemStack: " -NoNewline; Write-Host $(if ($State.memoryStackOn) { 'ON (88/80%+FB120s+Detile128M)' } else { 'OFF' }) -ForegroundColor $(if ($State.memoryStackOn) { 'Green' } else { 'DarkGray' }) -NoNewline
     Write-Host "  |  Trainer: " -NoNewline; Write-Host $(if ($State.trainerOn) { "ON ($cashTag | F1=HUD F5-F9)" } else { "OFF ($cashTag)" }) -ForegroundColor $(if ($State.trainerOn) { 'Magenta' } else { 'DarkGray' })
     Write-Host ""
     Write-Host "  --- Actions ---" -ForegroundColor White
@@ -1583,7 +1582,7 @@ while ($true) {
     Write-Host "  [F] Cycle Upscaler        (FSR4 PC / FSR3.1 PC / OWN temporal)"
     Write-Host "  [N] Toggle FSR3 FrameGen  (2x frame interpolation + Series S HUD-less; pairs with FSR4/FSR3)"
     Write-Host "  [O] Cycle Renderer Ports  (CPU [recommended] / FULL [+CBV, 1GB inplace] / OFF)"
-    Write-Host "  [V] Toggle Memory Stack   (Opt-in: SlotEvict 75/65% + BindlessFeedback + GPU Detile Trim + AllocTrim)"
+    Write-Host "  [V] Toggle Memory Stack   (Opt-in: SlotEvict 88/80% + BindlessFeedback 120s + GPU Detile 128MB Fixed)"
     Write-Host "  [G] Toggle Ambient Mode   (Dynamic 0.8 + Air 1.5 / Constant 0.2)"
     Write-Host "  [H] Toggle HeapSyncIdle   (VICTORY_HEAP_SYNC_IDLE=1; RDNA 2 hang guard)"
     Write-Host "  [J] Toggle Safe Mode      (THIN=0, CARD_STEPS=0, PORTS=OFF, HEAP_SYNC_IDLE=1)"
