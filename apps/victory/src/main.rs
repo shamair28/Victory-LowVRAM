@@ -211,8 +211,13 @@ enum Console {
 }
 
 fn main() -> Result<()> {
-    // Striped per-thread Rust heap counter for `memory minute` (`VICTORY_HEAP_COUNT=0` disables).
-    victory_core::heapcount::enable(std::env::var_os("VICTORY_HEAP_COUNT").is_none_or(|v| v != "0"));
+    // Striped per-thread Rust heap counter for `memory minute` (opt-in via
+    // `VICTORY_MEM_TELEMETRY=1` or `VICTORY_HEAP_COUNT=1`; off by default so
+    // normal runs pay zero allocator hook overhead on hot/audio threads).
+    let heap_on = std::env::var_os("VICTORY_HEAP_COUNT").is_some_and(|v| v == "1")
+        || (std::env::var_os("VICTORY_MEM_TELEMETRY").is_some_and(|v| v == "1")
+            && std::env::var_os("VICTORY_HEAP_COUNT").is_none_or(|v| v != "0"));
+    victory_core::heapcount::enable(heap_on);
     victory_core::logging::init("info");
     // The audio recorder `run` starts for `VICTORY_AUDIO_CAPTURE`.
     #[cfg(all(windows, feature = "diagnostics"))]

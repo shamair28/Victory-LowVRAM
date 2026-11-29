@@ -16,8 +16,12 @@ pub fn use_memory_path(path: std::path::PathBuf) {
     let _ = MEMORY_PATH.set(path);
 }
 
-/// Starts the background 60-second memory-minute sampler once.
+/// Starts the background 60-second memory-minute sampler once (opt-in via
+/// `VICTORY_MEM_TELEMETRY=1`; off by default so normal runs spawn no extra thread).
 pub(crate) fn start() {
+    if !crate::memtel::on() {
+        return;
+    }
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
         let _ = std::thread::Builder::new()

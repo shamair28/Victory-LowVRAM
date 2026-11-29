@@ -485,8 +485,8 @@ function Invoke-WarmPsos([switch]$UsedOnly) {
     $knownFile = Join-Path $CacheDir 'pipelines\known-pipelines.bin'
     if (-not (Test-Path $knownFile)) {
         Write-Host "`nNo recorded pipelines yet ($knownFile)." -ForegroundColor Yellow
-        Write-Host "Launch the game once via [1] or [E] (VICTORY_PIPELINE_BOOK=1 is now enabled automatically)" -ForegroundColor Cyan
-        Write-Host "and let it reach the main menu/world (~60s) to record all ~84,000 title pipelines, then run [B] again." -ForegroundColor Cyan
+        Write-Host "Pipeline book capture is OFF by default during normal gameplay to avoid extra RAM/lock overhead." -ForegroundColor Cyan
+        Write-Host "To capture pipelines once: set `$env:VICTORY_PIPELINE_BOOK='1' in PowerShell, launch via [1]/[M] to main menu/world (~60s), then clear it and run [B]." -ForegroundColor Cyan
         return
     }
     Write-PortableConfig
@@ -1239,7 +1239,8 @@ function Invoke-LaunchGame([switch]$SyncNoRelay) {
             'VICTORY_BINDLESS_FEEDBACK', 'VICTORY_BINDLESS_FEEDBACK_EVERY', 'VICTORY_BINDLESS_IDLE_S',
             'VICTORY_GPU_DETILE', 'VICTORY_GPU_DETILE_VERIFY', 'VICTORY_GPU_DETILE_TRIM',
             'VICTORY_GPU_DETILE_RAW_MB', 'VICTORY_GPU_DETILE_OUT_MB', 'VICTORY_GPU_DETILE_SMALL_MB',
-            'VICTORY_GPU_DETILE_TRIM_S', 'VICTORY_HANG_WATCH_S') {
+            'VICTORY_GPU_DETILE_TRIM_S', 'VICTORY_HANG_WATCH_S',
+            'VICTORY_MEM_TELEMETRY', 'VICTORY_HEAP_COUNT', 'VICTORY_PIPELINE_BOOK') {
             Set-TmpEnv $k $null
         }
 
@@ -1319,16 +1320,13 @@ function Invoke-LaunchGame([switch]$SyncNoRelay) {
                 Set-TmpEnv 'VICTORY_HEAP_SYNC_IDLE' '1'
             }
 
-            # Record title pipelines asynchronously during load so [B] (`victory warm`) can precompile PSOs offline.
-            Set-TmpEnv 'VICTORY_PIPELINE_BOOK' '1'
-
             # Opt-in Memory Patch (RDNA 2 12 GB + 16 MiB pool vetted subset:
             # GPU Detile on fixed 256/256 MB rings + 20s hang watch; uses standard warmed host-pipelines.bin.
-            # SlotEvict / BindlessFeedback / AllocTrim stay OFF in preset to avoid 16 MiB pool fragmentation,
-            # parked black player textures, and 30s allocator stutter waves; still available opt-in via env vars).
+            # Keeps VICTORY_UPLOAD_AHEAD=1 so any ring-overflow fallback stays off the submit thread.
+            # Telemetry (VICTORY_MEM_TELEMETRY=1) and Pipeline Book (VICTORY_PIPELINE_BOOK=1) stay OFF
+            # by default so normal gameplay has zero allocator/mutex/disk overhead on CPU & audio threads).
             if ($State.memoryStackOn -and -not $State.safeMode) {
                 $memStackEnv = [ordered]@{
-                    VICTORY_UPLOAD_AHEAD      = '0'
                     VICTORY_GPU_DETILE        = '1'
                     VICTORY_GPU_DETILE_VERIFY = '0'
                     VICTORY_GPU_DETILE_TRIM   = '0'
@@ -1430,7 +1428,7 @@ function Invoke-LaunchGame([switch]$SyncNoRelay) {
         }
         if ($State.saveModOn)    { Write-Host "  SaveMod : ON (in-memory unencrypted saves)" -ForegroundColor Green }
         if ($State.memoryStackOn -and (-not $SyncNoRelay) -and (-not $State.safeMode)) {
-            Write-Host "  MemPatch: ON (GPU Detile 256MB Fixed + UploadAhead=0 + HangWatch 20s; standard host-pipelines.bin)" -ForegroundColor Green
+            Write-Host "  MemPatch: ON (GPU Detile 256MB Fixed + HangWatch 20s; standard host-pipelines.bin)" -ForegroundColor Green
         }
         if ($State.trainerOn)    { Write-Host ("  Trainer : ON (F1=HUD | F5=Heal | F6=GodMode | F7=+`${0:N0} [Pkt<=19.5k / Chk<=2M] | F8=Status | F9=ClearWanted)" -f [int64]$trainerCashVal) -ForegroundColor Magenta }
         if ($State.ijklOn)       { Write-Host "  Controls: IJKL camera / classic pad (VICTORY_CONTROLS=0)" -ForegroundColor Cyan }
@@ -1612,7 +1610,7 @@ while ($true) {
     Write-Host "  [F] Cycle Upscaler        (FSR4 PC / FSR3.1 PC / OWN temporal)"
     Write-Host "  [N] Toggle FSR3 FrameGen  (2x frame interpolation + Series S HUD-less; pairs with FSR4/FSR3)"
     Write-Host "  [O] Cycle Renderer Ports  (CPU [recommended] / FULL [+CBV, 1GB inplace] / OFF)"
-    Write-Host "  [V] Toggle GPU Detile     (Opt-in Memory Patch: GPU Detile 256MB Fixed + UploadAhead=0 + HangWatch 20s)"
+    Write-Host "  [V] Toggle GPU Detile     (Opt-in Memory Patch: GPU Detile 256MB Fixed + HangWatch 20s)"
     Write-Host "  [G] Toggle Ambient Mode   (Dynamic 0.8 + Air 1.5 / Constant 0.2)"
     Write-Host "  [H] Toggle HeapSyncIdle   (VICTORY_HEAP_SYNC_IDLE=1; RDNA 2 hang guard)"
     Write-Host "  [J] Toggle Safe Mode      (THIN=0, CARD_STEPS=0, PORTS=OFF, HEAP_SYNC_IDLE=1)"

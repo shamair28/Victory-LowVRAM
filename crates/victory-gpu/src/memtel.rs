@@ -41,6 +41,21 @@ fn site_index(site: &'static std::panic::Location<'static>) -> usize {
     names.len() - 1
 }
 
+/// Whether D3D12 buffer call-site tracking (`ID3DDestructionNotifier` + `SITE_NAMES`)
+/// is active (`VICTORY_MEM_TELEMETRY=1`; off by default so normal gameplay pays zero
+/// mutex / COM-callback / atomic false-sharing overhead).
+pub(crate) fn on() -> bool {
+    #[cfg(test)]
+    {
+        true
+    }
+    #[cfg(not(test))]
+    {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("VICTORY_MEM_TELEMETRY").is_some_and(|v| v == "1"))
+    }
+}
+
 /// Counts `resource`, a buffer of `bytes` of `kind`, until D3D12 destroys it. A
 /// resource that cannot tell of its destruction is not counted at all.
 pub(crate) fn track(
@@ -49,6 +64,9 @@ pub(crate) fn track(
     bytes: u64,
     site: &'static std::panic::Location<'static>,
 ) {
+    if !on() {
+        return;
+    }
     let Ok(notifier) = resource.cast::<ID3DDestructionNotifier>() else {
         return;
     };
