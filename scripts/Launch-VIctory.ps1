@@ -18,7 +18,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('', 'menu', 'launch', 'build', 'warm', 'saves', 'backup-saves', 'import-ps5', 'import-appdata')]
+    [ValidateSet('', 'menu', 'launch', 'build', 'warm', 'warm-psos', 'saves', 'backup-saves', 'import-ps5', 'import-appdata')]
     [string]$Action = 'menu',
     [string]$Source = '',
     [string]$Name = '',
@@ -134,7 +134,7 @@ function Reset-OfficialTestingPreset {
     $State.trainerCash    = '250000'
     Save-Settings
     if ($WithMemoryPatch) {
-        Write-Host "`nApplied OFFICIAL TESTING BUILD WITH MEMORY PATCH (Series S, 1920x1080, FSR4 PC @ 0.67, FG2x, CPU Ports, Dynamic 0.8 + Air, SaveMod ON, IJKL ON, Trainer ON @ `$250k + Memory Stack [V] ON)." -ForegroundColor Cyan
+        Write-Host "`nApplied OFFICIAL TESTING BUILD WITH MEMORY PATCH (Series S, 1920x1080, FSR4 PC @ 0.67, FG2x, CPU Ports, Dynamic 0.8 + Air, SaveMod ON, IJKL ON, Trainer ON @ `$250k + GPU Detile 256MB [V] ON)." -ForegroundColor Cyan
     } else {
         Write-Host "`nApplied OFFICIAL TESTING PRESET (Series S, 1920x1080, FSR4 PC @ 0.67, FG2x, CPU Ports, Dynamic 0.8 + Air, SaveMod ON, IJKL ON, Trainer ON @ `$250k)." -ForegroundColor Magenta
     }
@@ -450,13 +450,9 @@ function Invoke-WarmShaders {
     Write-PortableConfig
     $savedCfg = [Environment]::GetEnvironmentVariable('VICTORY_CONFIG', 'Process')
     $savedCbv = [Environment]::GetEnvironmentVariable('VICTORY_PORT_CBV', 'Process')
-    $savedFb  = [Environment]::GetEnvironmentVariable('VICTORY_BINDLESS_FEEDBACK', 'Process')
     [Environment]::SetEnvironmentVariable('VICTORY_CONFIG', $ConfigFile, 'Process')
     if ($State.portsMode -eq 'full' -and -not $State.safeMode) {
         [Environment]::SetEnvironmentVariable('VICTORY_PORT_CBV', '1', 'Process')
-    }
-    if ($State.memoryStackOn -and -not $State.safeMode) {
-        [Environment]::SetEnvironmentVariable('VICTORY_BINDLESS_FEEDBACK', '1', 'Process')
     }
     try {
         $jobs = [Environment]::ProcessorCount
@@ -465,10 +461,7 @@ function Invoke-WarmShaders {
         if ($State.portsMode -eq 'full' -and -not $State.safeMode) {
             Write-Host "Ports=FULL active: warming with VICTORY_PORT_CBV=1 (raw CBV shader cache key)." -ForegroundColor Magenta
         }
-        if ($State.memoryStackOn -and -not $State.safeMode) {
-            Write-Host "MemoryStack active: warming with VICTORY_BINDLESS_FEEDBACK=1 (separate host-pipelines-feedback.bin cache)." -ForegroundColor Magenta
-        }
-        Write-Host "Note: Run once after first install, a rebuild with new shader passes, GPU driver update, or toggling Ports=FULL / MemoryStack." -ForegroundColor DarkYellow
+        Write-Host "Note: Run once after first install, a rebuild with new shader passes, GPU driver update, or toggling Ports=FULL." -ForegroundColor DarkYellow
         Write-Host "Command: $exe $($warmArgs -join ' ')" -ForegroundColor DarkGray
         if ($DryRun) {
             Write-Host "[DryRun] Skipping actual shader warm." -ForegroundColor DarkYellow
@@ -480,7 +473,44 @@ function Invoke-WarmShaders {
     } finally {
         [Environment]::SetEnvironmentVariable('VICTORY_CONFIG', $savedCfg, 'Process')
         [Environment]::SetEnvironmentVariable('VICTORY_PORT_CBV', $savedCbv, 'Process')
-        [Environment]::SetEnvironmentVariable('VICTORY_BINDLESS_FEEDBACK', $savedFb, 'Process')
+    }
+}
+
+function Invoke-WarmPsos([switch]$UsedOnly) {
+    $exe = Get-VictoryExe
+    if (-not $exe) {
+        Write-Host "`nvictory.exe is not built yet. Build it first via [5]." -ForegroundColor Yellow
+        return
+    }
+    $knownFile = Join-Path $CacheDir 'pipelines\known-pipelines.bin'
+    if (-not (Test-Path $knownFile)) {
+        Write-Host "`nNo recorded pipelines yet ($knownFile)." -ForegroundColor Yellow
+        Write-Host "Launch the game once via [1] or [E] (VICTORY_PIPELINE_BOOK=1 is now enabled automatically)" -ForegroundColor Cyan
+        Write-Host "and let it reach the main menu/world (~60s) to record all ~84,000 title pipelines, then run [B] again." -ForegroundColor Cyan
+        return
+    }
+    Write-PortableConfig
+    $savedCfg = [Environment]::GetEnvironmentVariable('VICTORY_CONFIG', 'Process')
+    $savedCbv = [Environment]::GetEnvironmentVariable('VICTORY_PORT_CBV', 'Process')
+    [Environment]::SetEnvironmentVariable('VICTORY_CONFIG', $ConfigFile, 'Process')
+    if ($State.portsMode -eq 'full' -and -not $State.safeMode) {
+        [Environment]::SetEnvironmentVariable('VICTORY_PORT_CBV', '1', 'Process')
+    }
+    try {
+        $warmArgs = @('warm')
+        if ($UsedOnly) { $warmArgs += '--used' }
+        Write-Host "`nPrecompiling host D3D12 PSOs into driver cache (resumable anytime with Ctrl+C)..." -ForegroundColor Cyan
+        Write-Host "Command: $exe $($warmArgs -join ' ')" -ForegroundColor DarkGray
+        if ($DryRun) {
+            Write-Host "[DryRun] Skipping actual PSO warm." -ForegroundColor DarkYellow
+            return
+        }
+        $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        & $exe @warmArgs
+        $ErrorActionPreference = $prev
+    } finally {
+        [Environment]::SetEnvironmentVariable('VICTORY_CONFIG', $savedCfg, 'Process')
+        [Environment]::SetEnvironmentVariable('VICTORY_PORT_CBV', $savedCbv, 'Process')
     }
 }
 
@@ -1289,25 +1319,22 @@ function Invoke-LaunchGame([switch]$SyncNoRelay) {
                 Set-TmpEnv 'VICTORY_HEAP_SYNC_IDLE' '1'
             }
 
-            # Opt-in Memory Stack (tuned low-hitch for 12 GB RDNA 2 + 16 MiB texture pool:
-            # 88/80% slot eviction + 120s bindless feedback + fixed 128/128 MB GPU detile rings +
-            # 20s hang watch; AllocatorTrim & DetileTrim OFF to avoid 30s/20s D3D12 reallocation hitches).
+            # Record title pipelines asynchronously during load so [B] (`victory warm`) can precompile PSOs offline.
+            Set-TmpEnv 'VICTORY_PIPELINE_BOOK' '1'
+
+            # Opt-in Memory Patch (RDNA 2 12 GB + 16 MiB pool vetted subset:
+            # GPU Detile on fixed 256/256 MB rings + 20s hang watch; uses standard warmed host-pipelines.bin.
+            # SlotEvict / BindlessFeedback / AllocTrim stay OFF in preset to avoid 16 MiB pool fragmentation,
+            # parked black player textures, and 30s allocator stutter waves; still available opt-in via env vars).
             if ($State.memoryStackOn -and -not $State.safeMode) {
                 $memStackEnv = [ordered]@{
-                    VICTORY_UPLOAD_AHEAD           = '0'
-                    VICTORY_ALLOCATOR_TRIM         = '0'
-                    VICTORY_SLOT_EVICT             = '1'
-                    VICTORY_SLOT_EVICT_PERCENT     = '88'
-                    VICTORY_SLOT_EVICT_LOW_PERCENT = '80'
-                    VICTORY_SLOT_EVICT_MB          = '256'
-                    VICTORY_BINDLESS_FEEDBACK      = '1'
-                    VICTORY_BINDLESS_IDLE_S        = '120'
-                    VICTORY_GPU_DETILE             = '1'
-                    VICTORY_GPU_DETILE_VERIFY      = '0'
-                    VICTORY_GPU_DETILE_TRIM        = '0'
-                    VICTORY_GPU_DETILE_RAW_MB      = '128'
-                    VICTORY_GPU_DETILE_OUT_MB      = '128'
-                    VICTORY_HANG_WATCH_S           = '20'
+                    VICTORY_UPLOAD_AHEAD      = '0'
+                    VICTORY_GPU_DETILE        = '1'
+                    VICTORY_GPU_DETILE_VERIFY = '0'
+                    VICTORY_GPU_DETILE_TRIM   = '0'
+                    VICTORY_GPU_DETILE_RAW_MB = '256'
+                    VICTORY_GPU_DETILE_OUT_MB = '256'
+                    VICTORY_HANG_WATCH_S      = '20'
                 }
                 foreach ($kv in $memStackEnv.GetEnumerator()) { Set-TmpEnv $kv.Key $kv.Value }
             }
@@ -1403,8 +1430,7 @@ function Invoke-LaunchGame([switch]$SyncNoRelay) {
         }
         if ($State.saveModOn)    { Write-Host "  SaveMod : ON (in-memory unencrypted saves)" -ForegroundColor Green }
         if ($State.memoryStackOn -and (-not $SyncNoRelay) -and (-not $State.safeMode)) {
-            Write-Host "  MemStack: ON (SlotEvict 88/80% + BindlessFeedback 120s + GPU Detile 128MB Fixed + HangWatch 20s)" -ForegroundColor Green
-            Write-Host "            Note: Uses separate .\cache\host-pipelines-feedback.bin (warm via [3] once for fastest startup)" -ForegroundColor DarkCyan
+            Write-Host "  MemPatch: ON (GPU Detile 256MB Fixed + UploadAhead=0 + HangWatch 20s; standard host-pipelines.bin)" -ForegroundColor Green
         }
         if ($State.trainerOn)    { Write-Host ("  Trainer : ON (F1=HUD | F5=Heal | F6=GodMode | F7=+`${0:N0} [Pkt<=19.5k / Chk<=2M] | F8=Status | F9=ClearWanted)" -f [int64]$trainerCashVal) -ForegroundColor Magenta }
         if ($State.ijklOn)       { Write-Host "  Controls: IJKL camera / classic pad (VICTORY_CONTROLS=0)" -ForegroundColor Cyan }
@@ -1461,7 +1487,8 @@ if ($AutoLaunch -or ($Action -and $Action -ne 'menu')) {
     switch ($effectiveAction) {
         'launch' { Invoke-LaunchGame -SyncNoRelay:$NoRelay }
         'build'  { $ok = Invoke-BuildVictory -ForceClean:$Force; if (-not $ok) { exit 1 } }
-        'warm'   { Invoke-WarmShaders }
+        'warm'      { Invoke-WarmShaders }
+        'warm-psos' { Invoke-WarmPsos }
         'saves'  { Invoke-SaveManager }
         'backup-saves' {
             New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
@@ -1555,7 +1582,7 @@ while ($true) {
     $cashNum   = if ($State.trainerCash) { [int64]$State.trainerCash } else { 250000 }
     $cashTag   = if ($cashNum -ge 1000000) { ("`${0:0.#}M" -f ($cashNum / 1000000.0)) } elseif ($cashNum -ge 1000) { ("`${0:0.#}k" -f ($cashNum / 1000.0)) } else { "`$$cashNum" }
     Write-Host "  Threads  : " -NoNewline; Write-Host "THIN=${menuThin}T / LAND=${menuLand}T" -ForegroundColor DarkCyan -NoNewline
-    Write-Host "  |  MemStack: " -NoNewline; Write-Host $(if ($State.memoryStackOn) { 'ON (88/80%+FB120s+Detile128M)' } else { 'OFF' }) -ForegroundColor $(if ($State.memoryStackOn) { 'Green' } else { 'DarkGray' }) -NoNewline
+    Write-Host "  |  MemPatch: " -NoNewline; Write-Host $(if ($State.memoryStackOn) { 'ON (GPU Detile 256MB)' } else { 'OFF' }) -ForegroundColor $(if ($State.memoryStackOn) { 'Green' } else { 'DarkGray' }) -NoNewline
     Write-Host "  |  Trainer: " -NoNewline; Write-Host $(if ($State.trainerOn) { "ON ($cashTag | F1=HUD F5-F9)" } else { "OFF ($cashTag)" }) -ForegroundColor $(if ($State.trainerOn) { 'Magenta' } else { 'DarkGray' })
     Write-Host ""
     Write-Host "  --- Actions ---" -ForegroundColor White
@@ -1563,8 +1590,11 @@ while ($true) {
     Write-Host "  [1] Launch GTA VI  (Fast: $($State.consoleMode.ToUpper()) + $upLabel @ $($State.renderScale)$fgTag + Ports=$($State.portsMode.ToUpper()))" -ForegroundColor Green
     Write-Host "  [2] Launch GTA VI  (Sync / No Relay diagnostic: VICTORY_RELAY=0)"
     Write-Host "  [M] OFFICIAL TESTING PRESET (Series S, 1080p, FSR4 @ 0.67, FG2x, CPU Ports, Trainer ON, SaveMod+IJKL)" -ForegroundColor Magenta
-    Write-Host "  [E] OFFICIAL TESTING BUILD WITH MEMORY PATCH (Same as [M] + Memory Stack [V] ON: SlotEvict + Feedback + GPU Detile)" -ForegroundColor Cyan
-    Write-Host "  [3] Warm Shaders   ([W] also works - run after install, rebuild, driver update, or Ports=FULL)" -ForegroundColor Cyan
+    Write-Host "  [E] OFFICIAL TESTING BUILD WITH MEMORY PATCH (Same as [M] + GPU Detile 256MB [V] ON; standard shader cache)" -ForegroundColor Cyan
+    Write-Host "  [3] Warm Shaders   ([W] also works - pre-translates all shaders from shaders.rpf into .\cache\shaders\)" -ForegroundColor Cyan
+    $knownPsoFile = Join-Path $CacheDir 'pipelines\known-pipelines.bin'
+    $psoHint = if (Test-Path $knownPsoFile) { "ready ($([math]::Round((Get-Item $knownPsoFile).Length / 1MB, 1)) MB recorded) - precompile D3D12 PSOs offline" } else { "launch once to record title PSOs, then precompile offline" }
+    Write-Host "  [B] Precompile PSOs ($psoHint)" -ForegroundColor DarkCyan
     Write-Host "  [4] Save Manager   (Backup, restore, PS5 save import, pull/sync AppData saves)" -ForegroundColor Yellow
     $extSaves     = Get-ExternalSaveProfiles
     $extCount     = $extSaves.Count
@@ -1582,7 +1612,7 @@ while ($true) {
     Write-Host "  [F] Cycle Upscaler        (FSR4 PC / FSR3.1 PC / OWN temporal)"
     Write-Host "  [N] Toggle FSR3 FrameGen  (2x frame interpolation + Series S HUD-less; pairs with FSR4/FSR3)"
     Write-Host "  [O] Cycle Renderer Ports  (CPU [recommended] / FULL [+CBV, 1GB inplace] / OFF)"
-    Write-Host "  [V] Toggle Memory Stack   (Opt-in: SlotEvict 88/80% + BindlessFeedback 120s + GPU Detile 128MB Fixed)"
+    Write-Host "  [V] Toggle GPU Detile     (Opt-in Memory Patch: GPU Detile 256MB Fixed + UploadAhead=0 + HangWatch 20s)"
     Write-Host "  [G] Toggle Ambient Mode   (Dynamic 0.8 + Air 1.5 / Constant 0.2)"
     Write-Host "  [H] Toggle HeapSyncIdle   (VICTORY_HEAP_SYNC_IDLE=1; RDNA 2 hang guard)"
     Write-Host "  [J] Toggle Safe Mode      (THIN=0, CARD_STEPS=0, PORTS=OFF, HEAP_SYNC_IDLE=1)"
@@ -1607,6 +1637,12 @@ while ($true) {
         'E' { Reset-OfficialTestingPreset -WithMemoryPatch; Invoke-LaunchGame; Read-Host "`nPress Enter to return to menu" }
         '3' { Save-Settings; Invoke-WarmShaders; Read-Host "`nPress Enter to return to menu" }
         'W' { Save-Settings; Invoke-WarmShaders; Read-Host "`nPress Enter to return to menu" }
+        'B' {
+            Save-Settings
+            $psoMode = (Read-Host "  [1] Fast (--used: gameplay PSOs first) or [2] Full (ALL recorded PSOs, resumable with Ctrl+C)? [1/2, default 2]").Trim()
+            Invoke-WarmPsos -UsedOnly:($psoMode -eq '1')
+            Read-Host "`nPress Enter to return to menu"
+        }
         '4' { Invoke-SaveManager }
         'I' { $null = Invoke-AppDataSaveImporter }
         '5' {

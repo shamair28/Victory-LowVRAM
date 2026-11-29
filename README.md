@@ -82,7 +82,8 @@ Or double-click `scripts\Launch-VIctory.cmd`:
 1. Press **`[6]`** to link your game dump directory.
 2. Press **`[3]`** once to pre-warm translated shaders (`victory shaders`).
 3. Press **`[1]`** to launch with the **Official Testing Preset** (or **`[M]`** to reset & launch).
-4. *(Memory Patch preset)* Press **`[E]`** to launch the **Official Testing Build with Memory Patch** (`[M]` + Memory Stack `[V]` ON: `SlotEvict 88/80%` + `BindlessFeedback 120s` + fixed `128/128 MB` GPU Detile + `HangWatch 20s`). You can also toggle **`[V]`** manually and run **`[3]`** once while `[V]` is ON to pre-warm feedback-instrumented shaders.
+4. *(Memory Patch preset)* Press **`[E]`** to launch the **Official Testing Build with Memory Patch** (`[M]` + GPU Detile `[V]` ON: fixed `256/256 MB` GPU Detile rings + `UploadAhead=0` + `HangWatch 20s`, reusing your standard warmed `host-pipelines.bin`).
+5. *(Offline PSO precompilation)* Every launch records all ~84,000 title pipelines asynchronously via `VICTORY_PIPELINE_BOOK=1`. After one boot to the menu/world, press **`[B]`** (`victory warm`) to precompile recorded D3D12 PSOs offline into your GPU driver cache (resumable anytime with `Ctrl+C`) to eliminate live PSO-compile hitches when entering new areas.
 
 ### Manual CLI Usage
 ```powershell
